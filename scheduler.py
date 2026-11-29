@@ -4,7 +4,7 @@ BhaavSpy Orchestrator
 Runs the full agent pipeline once immediately, then on a schedule.
 
 Pipeline:
-  [PetrolCollector, MandiMarketCollector]  <- parallel collectors
+  [PetrolCollector, MandiMarketCollector, RetailCollector]  <- parallel collectors
             |
       NormaliserAgent                               <- cleans & dedupes
             |
@@ -23,6 +23,7 @@ from config import SCHEDULE_INTERVAL_HOURS, DB_PATH
 
 from agents.petrol_collector import PetrolCollector
 from agents.mandi_market_collector import MandiMarketCollector
+from agents.retail_collector import RetailCollector
 from agents.normaliser import NormaliserAgent
 from agents.anomaly_detector import AnomalyDetector
 from agents.agentic_summariser import AgenticSummariser
@@ -30,7 +31,7 @@ from agents.agentic_summariser import AgenticSummariser
 
 def run_collectors_parallel():
     """Run all collector agents in parallel, merge results."""
-    collectors = [PetrolCollector(), MandiMarketCollector()]
+    collectors = [PetrolCollector(), MandiMarketCollector(), RetailCollector()]
     all_results = []
     futures_feed = {c.name: c.feeds_pipeline for c in collectors}
 

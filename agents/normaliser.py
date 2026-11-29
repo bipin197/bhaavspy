@@ -40,6 +40,24 @@ class NormaliserAgent(BaseAgent):
         "Apple":            (20.0,  500.0),
         "Orange":           (10.0,  300.0),
         "auto_min_fare":    (5.0,   100.0),   # ₹/km
+        # Retail (shop) prices, ₹/kg or ₹/litre
+        "Rice (retail)":          (20.0,  250.0),
+        "Wheat (retail)":         (15.0,  150.0),
+        "Atta (retail)":          (15.0,  150.0),
+        "Tur Dal (retail)":       (50.0,  400.0),
+        "Moong Dal (retail)":     (50.0,  400.0),
+        "Urad Dal (retail)":      (50.0,  400.0),
+        "Chana Dal (retail)":     (40.0,  300.0),
+        "Masoor Dal (retail)":    (40.0,  300.0),
+        "Onion (retail)":         (5.0,   250.0),
+        "Potato (retail)":        (5.0,   150.0),
+        "Tomato (retail)":        (5.0,   300.0),
+        "Banana (retail)":        (5.0,   250.0),
+        "Sugar (retail)":         (25.0,  150.0),
+        "Milk (retail)":          (25.0,  150.0),
+        "Mustard Oil (retail)":   (80.0,  450.0),
+        "Sunflower Oil (retail)": (80.0,  450.0),
+        "Salt (retail)":          (5.0,   80.0),
     }
 
     def run(self, input_data=None):

@@ -12,6 +12,10 @@ It tracks:
   city-by-city readings for onion, tomato, potato, rice, wheat, tur / moong /
   urad / chana dal, banana, apple and orange, plus every market and commodity in
   the feed (about 270 commodities) for browsing.
+- **Retail (shop) prices** of 17 staples (rice, wheat, atta, five dals, onion,
+  potato, tomato, banana, sugar, milk, mustard and sunflower oil, salt) from the
+  Department of Consumer Affairs' daily price reports, read through the
+  [cpi.reclaimchennai.city](https://cpi.reclaimchennai.city/) API.
 
 Cities: Hyderabad, Mumbai, Delhi, Bengaluru, Chennai, Kolkata, Pune, Ahmedabad.
 
@@ -19,15 +23,16 @@ Cities: Hyderabad, Mumbai, Delhi, Bengaluru, Chennai, Kolkata, Pune, Ahmedabad.
 
 ```
  PetrolCollector ───────┐
-                        ├─► NormaliserAgent ─► AnomalyDetector ─► AgenticSummariser ─► publish.py
- MandiMarketCollector ──┘    (clean, dedupe)    (flag outliers)    (model + tools)      (static page)
+ MandiMarketCollector ──┼─► NormaliserAgent ─► AnomalyDetector ─► AgenticSummariser ─► publish.py
+ RetailCollector ───────┘    (clean, dedupe)    (flag outliers)    (model + tools)      (static page)
    (parallel)
 ```
 
-1. **Collect.** Both collectors run in parallel and store readings in SQLite.
+1. **Collect.** The collectors run in parallel and store readings in SQLite.
    The mandi collector downloads the whole day's feed once, stores every market
    row, and derives one reading per tracked city and commodity (the median modal
-   price of that city's markets, converted from ₹/quintal to ₹/kg).
+   price of that city's markets, converted from ₹/quintal to ₹/kg). The retail
+   collector takes each city's most recent DCA report from the last 3 days.
 2. **Normalise.** Drops incomplete records, unknown units, implausible prices
    (for example fuel outside ₹50–150 per litre) and duplicates within a run.
 3. **Detect anomalies.** A price is flagged if either:
@@ -108,7 +113,15 @@ opens the database read-only and rejects requests without the dashboard's header
   district in the feed.
 - **mypetrolprice.com** is scraped by reading the price sentence on each city's
   page. If its wording or city IDs change, the city is skipped with a warning.
-- **Prices are wholesale** for food (mandi modal price) and retail for fuel.
+- **DCA retail prices** are published once a day, for the previous day, and
+  centres skip some days (Kolkata often misses weekends), so a city's retail
+  reading can be one to three days old. The DCA's own report page needs a
+  CAPTCHA, so they are read from cpi.reclaimchennai.city, an independent project
+  that republishes the reports daily; if it stops, retail readings stop. Retail
+  items are named "… (retail)" so their anomaly baseline stays separate from the
+  wholesale mandi reading of the same food.
+- **Prices are wholesale** for food in the mandi feed, retail for the DCA items
+  and for fuel.
 
 ## Database
 
@@ -159,6 +172,7 @@ dashboard).
 │   ├── http_util.py             # shared HTTP session with retries and timeouts
 │   ├── petrol_collector.py      # petrol and diesel prices
 │   ├── mandi_market_collector.py # all mandi markets + per-city readings
+│   ├── retail_collector.py      # DCA retail prices (via cpi.reclaimchennai.city)
 │   ├── normaliser.py            # cleaning and validation
 │   ├── anomaly_detector.py      # outlier and spike detection
 │   ├── agentic_summariser.py    # the digest agent
