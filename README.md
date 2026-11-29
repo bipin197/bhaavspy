@@ -84,11 +84,13 @@ by `dashboard.py` and published as a static snapshot by `publish.py`.
 - **Collection status:** time since the last collection, fuel and mandi coverage,
   anomalies in the last 24 hours, rows stored.
 - **Prices in a city:** pick a city to see one card per item (picture, price,
-  change since the previous reading). Clicking a card charts that item.
+  change since the previous reading), in three sections: fuel, wholesale
+  (mandi) and retail (shop) prices. Clicking a card charts that item.
 - **Trends:** one line per city for the selected item and time range, with a
   hover tooltip, per-city show/hide and a table view. On wide screens it sits
   beside the city cards.
-- **Latest digest**, **Latest prices** (city × item grid) and **Anomalies**
+- **Latest digest**, **Latest prices** (item × city grid, with Fuel /
+  Wholesale / Retail tabs) and **Anomalies**
   (last 7 days, repeats merged with a count).
 
 **Mandi prices tab:** every market in the feed, with commodity / state / market
