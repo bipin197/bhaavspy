@@ -7,10 +7,11 @@ import os
 import sqlite3
 from datetime import datetime, timedelta
 
-from config import CITIES, MANDI_COMMODITIES
+from config import CITIES, MANDI_COMMODITIES, RETAIL_COMMODITIES
 
-COMMODITIES = ["petrol", "diesel"] + list(MANDI_COMMODITIES)
-UNITS = {"petrol": "₹/litre", "diesel": "₹/litre"}
+COMMODITIES = ["petrol", "diesel"] + list(MANDI_COMMODITIES) + list(RETAIL_COMMODITIES)
+UNITS = {"petrol": "₹/litre", "diesel": "₹/litre",
+         **{c: "₹/litre" for c, (_, u) in RETAIL_COMMODITIES.items() if u == "per_litre"}}
 STALE_AFTER_HOURS = 8
 BATCH_WINDOW_MIN = 20          # readings this close together = one collection run
 

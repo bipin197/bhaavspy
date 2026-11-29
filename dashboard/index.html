@@ -252,7 +252,7 @@
     <section aria-labelledby="h-basket">
       <div class="row-head basket-head">
         <h2 id="h-basket">Prices in <label class="visually-hidden" for="basket-city">City</label><select id="basket-city"></select></h2>
-        <span class="hint">Fuel at the pump · food at the wholesale mandi (₹/kg) · click an item to chart it</span>
+        <span class="hint">Fuel at the pump · food at the wholesale mandi and in shops (retail) · click an item to chart it</span>
       </div>
       <div id="basket"></div>
     </section>
@@ -489,7 +489,16 @@ const PIC = { petrol: "⛽", diesel: "🛢️", Onion: "🧅", Tomato: "🍅", P
   "Tur Dal": "🫘", "Moong Dal": "🫘", "Urad Dal": "🫘", "Chana Dal": "🫘", Banana: "🍌", Apple: "🍎", Orange: "🍊" };
 const GROUPS = [["Fuel", ["petrol", "diesel"]], ["Vegetables", ["Onion", "Tomato", "Potato"]],
   ["Grains", ["Rice", "Wheat"]], ["Dals", ["Tur Dal", "Moong Dal", "Urad Dal", "Chana Dal"]],
-  ["Fruit", ["Banana", "Apple", "Orange"]]];
+  ["Fruit", ["Banana", "Apple", "Orange"]],
+  ["Shop prices (retail)", ["Rice (retail)", "Wheat (retail)", "Atta (retail)", "Tur Dal (retail)",
+    "Moong Dal (retail)", "Urad Dal (retail)", "Chana Dal (retail)", "Masoor Dal (retail)",
+    "Onion (retail)", "Potato (retail)", "Tomato (retail)", "Banana (retail)", "Sugar (retail)",
+    "Milk (retail)", "Mustard Oil (retail)", "Sunflower Oil (retail)", "Salt (retail)"]]];
+// Retail items reuse the picture of the same food; the rest get their own.
+Object.assign(PIC, { "Atta": "🌾", "Masoor Dal": "🫘", "Sugar": "🍬", "Milk": "🥛",
+  "Mustard Oil": "🫙", "Sunflower Oil": "🌻", "Salt": "🧂" });
+for (const [, items] of GROUPS) for (const c of items)
+  if (c.endsWith(" (retail)") && !PIC[c]) PIC[c] = PIC[c.slice(0, -9)];
 state.city = store.get("bs.city", "");
 $("#basket-city").addEventListener("change", (e) => { state.city = e.target.value; store.set("bs.city", state.city); renderBasket(); });
 
@@ -523,7 +532,7 @@ function renderBasket() {
   }
   if (!box.children.length) box.append(h("p", { class: "empty", text: `No prices for ${state.city} yet.` }));
   if (missing.length) box.append(h("p", { class: "missing-note",
-    text: `Not reported for ${state.city} recently: ${missing.join(", ")}. Mandis don't report every item every day.` }));
+    text: `Not reported for ${state.city} recently: ${missing.join(", ")}. Mandis and retail centres don't report every item every day.` }));
 }
 
 function renderDigest() {
