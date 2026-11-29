@@ -1,0 +1,10 @@
+.env
+__pycache__/
+data/
+site/
+outputs/
+.DS_Store
+logs/
+.venv/
+.vscode/
+.deploy-outputs

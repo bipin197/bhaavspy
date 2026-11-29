@@ -1,0 +1,111 @@
+name: BhaavSpy pipeline
+
+on:
+  schedule:
+    # 00/06/12/18 UTC = 05:30/11:30/17:30/23:30 IST. data.gov.in resets after
+    # midnight IST, so the 18:00 UTC run captures each day's complete prices.
+    - cron: "0 0,6,12 * * *"   # collect prices only (free)
+    - cron: "0 18 * * *"       # collect + write the Claude digest (once a day)
+  workflow_dispatch:           # manual "Run workflow" button; the Mac also starts it after publishing new prices
+    inputs:
+      digest:
+        description: "Write the Claude digest (the Mac passes false)"
+        type: boolean
+        default: true
+
+# One run at a time, so two runs never overwrite each other's database.
+concurrency:
+  group: bhaavspy
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # the database is stored as a file on the "db" GitHub Release
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # Which model writes the digest (agents/llm.py). Unset = Claude on Anthropic's API.
+      BHAAVSPY_PROVIDER: ${{ vars.BHAAVSPY_PROVIDER }}        # anthropic | openai
+      BHAAVSPY_MODEL: ${{ vars.BHAAVSPY_MODEL }}              # model ID or Azure deployment name
+      BHAAVSPY_BASE_URL: ${{ vars.BHAAVSPY_BASE_URL }}        # openai-compatible endpoint
+      BHAAVSPY_API_KEY: ${{ secrets.BHAAVSPY_API_KEY }}       # key for that endpoint
+      ANTHROPIC_FOUNDRY_RESOURCE: ${{ vars.ANTHROPIC_FOUNDRY_RESOURCE }}   # Claude on Foundry
+      ANTHROPIC_FOUNDRY_API_KEY: ${{ secrets.ANTHROPIC_FOUNDRY_API_KEY }}
+      DATA_GOV_API_KEY: ${{ secrets.DATA_GOV_API_KEY }}
+      # data.gov.in blocks GitHub's servers; mandi prices arrive from the Mac
+      # (scripts/mac_collect.sh -> branch mandi-data) and are merged below.
+      SKIP_MANDI_FETCH: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Restore database from the "db" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data
+          if gh release view db >/dev/null 2>&1; then
+            # The release exists, so a failed download must stop the run rather
+            # than start an empty database and overwrite the history.
+            gh release download db --pattern bhaavspy.db --dir data --clobber
+            cp data/bhaavspy.db data/bhaavspy.prev.db
+          else
+            echo "No database release yet — starting fresh."
+          fi
+
+      - name: Merge mandi prices collected on the Mac
+        run: |
+          if git fetch --depth=1 origin mandi-data 2>/dev/null; then
+            git show FETCH_HEAD:mandi.json > mandi.json
+            python import_mandi.py mandi.json
+          else
+            echo "No mandi-data branch yet — skipping (run scripts/mac_collect.sh on the Mac)."
+          fi
+
+      - name: Run pipeline
+        run: |
+          if [ "${{ github.event.schedule }}" = "0 18 * * *" ] || { [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.digest }}" != "false" ]; }; then
+            python scheduler.py --once                 # full run, including the Claude digest
+          else
+            python scheduler.py --once --no-digest     # collect only, no Claude call
+          fi
+
+      - name: Generate page
+        run: python publish.py
+
+      - name: Package page for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Save database to the "db" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view db >/dev/null 2>&1 || gh release create db --title "Database" --latest=false \
+            --notes "BhaavSpy's SQLite database, replaced on every pipeline run (bhaavspy.prev.db is the copy before the latest run). Not a software release."
+          files="data/bhaavspy.db"; [ -f data/bhaavspy.prev.db ] && files="$files data/bhaavspy.prev.db"
+          gh release upload db $files --clobber
+
+  # Publish the generated page on GitHub Pages (https://bhaavspy.evliea.com/).
+  pages:
+    needs: run
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

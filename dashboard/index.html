@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BhaavSpy Live</title>
+<style>
+  /* Tokens: validated categorical palette (8 slots), swapped for dark mode. */
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7;  --surface: #fcfcfb;
+    --ink: #0b0b0b;   --ink-2: #52514e;  --muted: #898781;
+    --grid: #e1e0d9;  --axis: #c3c2b7;   --border: rgba(11,11,11,.10);
+    --wash: rgba(11,11,11,.05);
+    --warn: #fab219;  --crit: #d03b3b;
+    --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100;
+    --s5:#e87ba4; --s6:#008300; --s7:#6250d6; --s8:#e34948;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page:#0d0d0d; --surface:#1a1a19;
+      --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781;
+      --grid:#2c2c2a; --axis:#383835; --border: rgba(255,255,255,.10);
+      --wash: rgba(255,255,255,.06);
+      --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+      --s5:#d55181; --s6:#0ca30c; --s7:#9085e9; --s8:#e66767;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page:#0d0d0d; --surface:#1a1a19;
+    --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781;
+    --grid:#2c2c2a; --axis:#383835; --border: rgba(255,255,255,.10);
+    --wash: rgba(255,255,255,.06);
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+    --s5:#d55181; --s6:#0ca30c; --s7:#9085e9; --s8:#e66767;
+  }
+
+  * { box-sizing: border-box; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px 64px; }
+  button, select { font: inherit; color: inherit; }
+
+  /* header */
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 20px 0 12px; }
+  header h1 { font-size: 1.3rem; margin: 0; letter-spacing: -.01em; }
+  header .sub { color: var(--ink-2); font-size: .9rem; flex: 1 1 200px; }
+  .btn {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 14px; cursor: pointer; min-height: 36px;
+  }
+  .btn:hover { background: var(--wash); }
+  .btn[disabled] { opacity: .6; cursor: progress; }
+  .btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .btn.primary:hover { opacity: .9; background: var(--ink); }
+  .notice {
+    border: 1px solid var(--border); background: var(--surface); border-radius: 8px;
+    padding: 10px 14px; margin: 0 0 12px; font-size: .9rem; color: var(--ink-2);
+  }
+  .notice:empty { display: none; }
+  .notice.err { border-color: var(--crit); }
+
+  /* sections */
+  main { transition: opacity .15s; }
+  main.loading { opacity: .6; }
+  section { margin-top: 28px; }
+  h2 { font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 10px; }
+  h2 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); margin-left: 8px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+
+  /* stat tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .tile .label { color: var(--ink-2); font-size: .82rem; }
+  .tile .value { font-size: 1.6rem; font-weight: 600; line-height: 1.25; margin: 2px 0; }
+  .tile .note { color: var(--muted); font-size: .8rem; }
+  .flag { color: var(--ink); font-weight: 600; }
+  .flag::before { content: "⚠ "; color: var(--warn); }
+
+  /* digest */
+  .digest p { margin: 0; font-size: 1rem; }
+  .meta { color: var(--muted); font-size: .82rem; margin-top: 8px; }
+
+  /* price matrix */
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { color: var(--ink-2); font-weight: 600; vertical-align: bottom; }
+  thead th small { display: block; font-weight: 400; color: var(--muted); font-size: .75rem; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  tbody th { font-weight: 500; text-align: left; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: baseline; }
+  .cell { background: none; border: 0; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; cursor: pointer; text-align: right; }
+  .cell:hover, .cell:focus-visible { background: var(--wash); }
+  .cell .p { display: block; font-variant-numeric: tabular-nums; }
+  .cell .d { display: block; font-size: .75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .cell .none { color: var(--muted); }
+  th.sel, td.sel { background: var(--wash); }
+
+  /* anomalies */
+  .feed { list-style: none; margin: 0; padding: 0; }
+  .feed li { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--grid); }
+  .feed li:last-child { border-bottom: 0; }
+  .feed .badge { font-size: .78rem; border: 1px solid var(--border); border-radius: 999px; padding: 1px 9px; white-space: nowrap; align-self: start; justify-self: start; }
+  .feed .badge::before { content: "⚠ "; color: var(--warn); }
+  .feed .what { font-weight: 600; }
+  .feed .detail { color: var(--ink-2); font-size: .88rem; grid-column: 2; font-variant-numeric: tabular-nums; }
+  .feed time { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  .empty { color: var(--ink-2); margin: 0; }
+
+  /* filter row + chart */
+  .filters { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 12px; }
+  .filters label { color: var(--ink-2); font-size: .85rem; margin-right: 6px; }
+  select { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; min-height: 36px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
+  .seg button { background: none; border: 0; padding: 7px 12px; cursor: pointer; min-height: 36px; border-right: 1px solid var(--border); }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover { background: var(--wash); }
+  .seg button[aria-pressed="true"] { font-weight: 600; background: var(--wash); }
+  .seg button[aria-pressed="true"]::before { content: "✓ "; }
+
+  .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
+  .chart-head .title { font-weight: 600; }
+  .chart-head .unit { color: var(--muted); font-size: .85rem; }
+  .plot { position: relative; outline-offset: 4px; }
+  .plot svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+  .plot text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  .tip {
+    position: absolute; pointer-events: none; z-index: 5; min-width: 150px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: .82rem; box-shadow: 0 4px 16px rgba(0,0,0,.12);
+  }
+  .tip[hidden] { display: none; }
+  .tip .when { color: var(--muted); margin-bottom: 4px; }
+  .tip .row { display: flex; align-items: center; gap: 8px; line-height: 1.6; }
+  .tip .key { width: 12px; height: 0; border-top: 2px solid; border-radius: 1px; flex: none; }
+  .tip .val { font-weight: 600; margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
+  .tip .nm { color: var(--ink-2); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 12px; }
+  .legend button {
+    display: inline-flex; align-items: center; gap: 8px; background: none; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 999px; padding: 3px 11px; min-height: 30px; font-size: .85rem;
+  }
+  .legend button:hover { background: var(--wash); }
+  .legend .key { width: 14px; border-top: 2px solid; border-radius: 1px; }
+  .legend .last { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .legend button[aria-pressed="false"] { opacity: .5; }
+  .legend button[aria-pressed="false"] .nm { text-decoration: line-through; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--ink-2); font-size: .88rem; }
+  details .scroll { max-height: 320px; overflow: auto; margin-top: 8px; }
+  details table { font-variant-numeric: tabular-nums; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--grid); margin: 4px 0 0; }
+  .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+                 padding: 10px 14px; cursor: pointer; color: var(--ink-2); }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-current="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+
+  /* mandi explorer */
+  .headline { font-size: 1.15rem; font-weight: 600; margin: 0 0 4px; }
+  .mfilters { display: grid; grid-template-columns: 2fr 1fr 1.4fr auto; gap: 12px; align-items: end; }
+  .field label { display: block; color: var(--ink-2); font-size: .8rem; margin: 0 0 4px; }
+  .field input, .field select { width: 100%; background: var(--surface); border: 1px solid var(--border);
+                                border-radius: 8px; padding: 8px 10px; min-height: 38px; font: inherit; color: var(--ink); }
+  .row-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .row-head h2 { margin: 0; }
+
+  /* city basket: a card per item for one city */
+  .basket-head select { font-size: 1rem; font-weight: 600; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); min-height: 36px; }
+  .basket-head .hint { color: var(--muted); font-size: .82rem; }
+  .group-title { color: var(--ink-2); font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 8px; }
+  .group-title:first-child { margin-top: 0; }
+  .basket { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .item { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; text-align: left;
+          background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; cursor: pointer;
+          transition: transform .12s ease, border-color .12s ease; }
+  .item:hover, .item:focus-visible { border-color: var(--axis); transform: translateY(-1px); }
+  .item .pic { grid-row: span 3; width: 52px; height: 52px; border-radius: 50%; background: var(--wash);
+               display: grid; place-items: center; font-size: 1.9rem; line-height: 1; }
+  .item .name { font-weight: 600; font-size: .95rem; }
+  .item .price { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .item .price small { font-size: .75rem; font-weight: 400; color: var(--ink-2); margin-left: 3px; }
+  .item .foot { font-size: .76rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .item.sel { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .chart-head .title .pic-sm { margin-right: 6px; }
+  /* wide screens: cards on the left, the chart beside them and kept in view */
+  @media (min-width: 1000px) {
+    .explore { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px; align-items: start; }
+    .explore > section:last-child { position: sticky; top: 12px; }
+  }
+  .missing-note { color: var(--muted); font-size: .82rem; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) { .item { transition: none; } .item:hover { transform: none; } }
+  #m-table th, #m-table td { padding: 9px 10px; text-align: left; }
+  #m-table td.n, #m-table th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  #m-table th.n button { text-align: right; }
+  #m-table th button { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--ink-2); cursor: pointer; text-align: left; }
+  #m-table th button:hover { color: var(--ink); }
+  #m-table th[aria-sort="ascending"] button::after { content: " ↑"; }
+  #m-table th[aria-sort="descending"] button::after { content: " ↓"; }
+  #m-table th small { display: block; font-weight: 400; color: var(--muted); font-size: .72rem; }
+  #m-table .modal { font-weight: 600; }
+  #m-table td.txt { white-space: normal; min-width: 110px; }
+  .linkish { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer;
+             text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 3px; text-align: left; }
+  .linkish:hover { text-decoration-color: var(--ink); }
+  .chg { display: inline-block; border: 1px solid var(--border); border-radius: 999px; padding: 0 9px; font-size: .82rem; white-space: nowrap; }
+  .chg.none { color: var(--muted); border-color: transparent; }
+  .pager { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-top: 12px; color: var(--ink-2); font-size: .88rem; }
+  .pager .ctl { display: flex; gap: 8px; align-items: center; }
+  .pager select { min-height: 32px; padding: 3px 8px; }
+  .bars { display: grid; gap: 8px; }
+  .bar-row { display: grid; grid-template-columns: minmax(130px, 230px) 1fr auto; gap: 12px; align-items: center; }
+  .bar-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-row .nm small { color: var(--muted); margin-left: 6px; }
+  .bar-track { height: 14px; }
+  .bar { height: 14px; background: var(--s1); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bar-row:hover .bar { filter: brightness(1.12); }
+  .bar-row .v { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .sub { color: var(--muted); font-size: .85rem; margin: 0 0 12px; }
+  @media (max-width: 760px) { .mfilters { grid-template-columns: 1fr; } .bar-row { grid-template-columns: 1fr auto; } .bar-row .bar-track { grid-column: 1 / -1; order: 3; } }
+  @media (max-width: 560px) { .feed li { grid-template-columns: 1fr; } .feed .detail { grid-column: 1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>BhaavSpy</h1>
+    <div class="sub" id="updated">Loading…</div>
+    <button class="btn primary" id="refresh" type="button">Refresh now</button>
+  </header>
+  <div class="notice" id="notice" role="status" aria-live="polite"></div>
+  <nav class="tabs" aria-label="Views">
+    <button type="button" data-view="overview" aria-current="true">Overview</button>
+    <button type="button" data-view="mandi" aria-current="false">Mandi prices</button>
+  </nav>
+
+  <main id="main">
+    <section aria-labelledby="h-status">
+      <h2 id="h-status">Collection status</h2>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <div class="explore">
+    <section aria-labelledby="h-basket">
+      <div class="row-head basket-head">
+        <h2 id="h-basket">Prices in <label class="visually-hidden" for="basket-city">City</label><select id="basket-city"></select></h2>
+        <span class="hint">Fuel at the pump · food at the wholesale mandi (₹/kg) · click an item to chart it</span>
+      </div>
+      <div id="basket"></div>
+    </section>
+    <section aria-labelledby="h-trend">
+      <h2 id="h-trend">Trends</h2>
+      <div class="filters" role="group" aria-label="Chart filters">
+        <span><label for="commodity">Item</label><select id="commodity"></select></span>
+        <span class="seg" id="range" role="group" aria-label="Time range">
+          <button type="button" data-days="1">24 hours</button>
+          <button type="button" data-days="7">7 days</button>
+          <button type="button" data-days="14">14 days</button>
+          <button type="button" data-days="30">30 days</button>
+        </span>
+      </div>
+      <div class="card">
+        <div class="chart-head"><span class="title" id="chart-title"></span><span class="unit" id="chart-unit"></span></div>
+        <div id="chart"></div>
+        <div class="legend" id="legend" role="group" aria-label="Cities — click to show or hide"></div>
+        <details id="tbl"><summary>Table view</summary><div class="scroll" id="tbl-body"></div></details>
+      </div>
+    </section>
+    </div>
+
+
+    <section aria-labelledby="h-digest">
+      <h2 id="h-digest">Latest digest</h2>
+      <div class="card digest" id="digest"></div>
+    </section>
+
+    <section aria-labelledby="h-prices">
+      <h2 id="h-prices">Latest prices <span class="hint">change vs. the previous reading at least 1h earlier · click a price to chart it</span></h2>
+      <div class="card"><div class="scroll" id="prices"></div></div>
+    </section>
+
+    <section aria-labelledby="h-anom">
+      <h2 id="h-anom">Anomalies <span class="hint">last 7 days</span></h2>
+      <div class="card" id="anomalies"></div>
+    </section>
+
+  </main>
+
+  <main id="mandi" hidden>
+    <section aria-labelledby="h-bhav">
+      <h2 id="h-bhav">Mandi bhav today</h2>
+      <p class="headline" id="bhav-line"></p>
+      <p class="meta" id="bhav-meta" style="margin-top:0"></p>
+    </section>
+
+    <section aria-labelledby="h-mfilters">
+      <h2 id="h-mfilters">Find prices</h2>
+      <div class="card mfilters" role="search">
+        <div class="field"><label for="f-commodity">Commodity</label>
+          <input id="f-commodity" list="dl-commodity" placeholder="Search crop — Wheat, Tomato, Onion…" autocomplete="off">
+          <datalist id="dl-commodity"></datalist></div>
+        <div class="field"><label for="f-state">State</label>
+          <select id="f-state"><option value="">All states</option></select></div>
+        <div class="field"><label for="f-market">Market</label>
+          <input id="f-market" list="dl-market" placeholder="All markets" autocomplete="off">
+          <datalist id="dl-market"></datalist></div>
+        <button class="btn" id="f-clear" type="button">Clear</button>
+      </div>
+    </section>
+
+    <section id="best-sec" aria-labelledby="h-best" hidden>
+      <div class="row-head">
+        <h2 id="h-best">Where it sells</h2>
+        <span class="seg" id="best-mode" role="group" aria-label="Ranking order">
+          <button type="button" data-mode="high" aria-pressed="true">Highest</button>
+          <button type="button" data-mode="low" aria-pressed="false">Lowest</button>
+        </span>
+      </div>
+      <div class="card"><p class="sub" id="best-sub"></p><div class="bars" id="best"></div></div>
+    </section>
+
+    <section aria-labelledby="h-mtable">
+      <div class="row-head">
+        <h2 id="h-mtable">Prices <span class="hint" id="m-count"></span></h2>
+        <button class="btn" id="m-csv" type="button">Download CSV</button>
+      </div>
+      <div class="card">
+        <div class="scroll"><table id="m-table">
+          <thead><tr id="m-head"></tr></thead><tbody id="m-body"></tbody>
+        </table></div>
+        <div class="pager">
+          <span id="m-range"></span>
+          <span class="ctl">
+            <label for="m-size">Rows</label>
+            <select id="m-size"><option>25</option><option selected>50</option><option>100</option></select>
+            <button class="btn" id="m-prev" type="button">Previous</button>
+            <button class="btn" id="m-next" type="button">Next</button>
+          </span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+// ── helpers ────────────────────────────────────────────────────────────────
+const $ = (s) => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+function s(tag, props = {}, ...kids) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(props)) if (v != null) el.setAttribute(k, v);
+  for (const kid of kids.flat()) if (kid != null) el.append(kid);
+  return el;
+}
+const T = (ts) => new Date(ts.endsWith("Z") ? ts : ts + "Z");      // server sends UTC
+const money = (n) => "₹" + n.toFixed(2);
+const pad = (n) => String(n).padStart(2, "0");
+const clock = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const dayLabel = (d) => `${d.getDate()} ${MON[d.getMonth()]}`;
+const fullTime = (d) => `${dayLabel(d)}, ${clock(d)}`;
+function ago(ts) {
+  const sec = (Date.now() - T(ts)) / 1000;
+  if (sec < 60) return "just now";
+  if (sec < 3600) return Math.round(sec / 60) + " min ago";
+  if (sec < 86400) return Math.round(sec / 3600) + " h ago";
+  return Math.round(sec / 86400) + " d ago";
+}
+const unitOf = (c) => (state.data && state.data.units[c]) || "₹/kg";
+const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+// Static mode: publish.py embeds a snapshot as window.__BHAAVSPY__ (no server behind the page).
+const STATIC = !!window.__BHAAVSPY__;
+const store = {
+  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+
+// ── state ──────────────────────────────────────────────────────────────────
+const state = {
+  data: null,
+  commodity: store.get("bs.commodity", "petrol"),
+  days: parseInt(store.get("bs.days", "7"), 10) || 7,
+  hidden: new Set(),
+  running: false,
+};
+const colorOf = (city) => `var(--s${(state.data.cities.indexOf(city) % 8) + 1})`;
+
+// ── data loading ───────────────────────────────────────────────────────────
+function loadStatic() {
+  const src = window.__BHAAVSPY__;
+  const data = Object.assign({}, src);
+  if (!src.commodities.includes(state.commodity)) state.commodity = src.commodities[0];
+  const cutoff = src.server_time ? +T(src.server_time) - state.days * 86400e3 : 0;
+  const all = (src.series_all || {})[state.commodity] || {};
+  data.series = {};
+  for (const city of src.cities) data.series[city] = (all[city] || []).filter(([t]) => +T(t) >= cutoff);
+  state.data = data;
+  render();
+  $("#updated").textContent = src.server_time
+    ? "Snapshot from " + fullTime(T(src.server_time)) + " · refreshed every 6 hours"
+    : "No data yet";
+}
+
+let inflight = 0;
+async function load() {
+  if (STATIC) return loadStatic();
+  const mine = ++inflight;
+  $("#main").classList.add("loading");
+  try {
+    const r = await fetch(`/api/dashboard?commodity=${encodeURIComponent(state.commodity)}&days=${state.days}`);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    if (mine !== inflight) return;                      // a newer request superseded this one
+    state.data = data;
+    if (!data.commodities.includes(state.commodity)) state.commodity = data.commodities[0];
+    render();
+    $("#updated").textContent = "Live · updated " + clock(new Date()) + " · refreshes every 30s";
+  } catch (e) {
+    $("#updated").textContent = "Can't reach the dashboard server — is it still running?";
+  } finally {
+    if (mine === inflight) $("#main").classList.remove("loading");
+  }
+}
+
+// ── render: sections ───────────────────────────────────────────────────────
+function render() {
+  const d = state.data;
+  if (!d.ready) {
+    $("#notice").textContent = STATIC ? "No data yet — waiting for the first scheduled run."
+      : "No database yet. Click “Refresh now” to collect the first prices.";
+  } else if (!state.running && !$("#notice").classList.contains("keep")) {
+    $("#notice").textContent = "";
+  }
+  renderTiles(); renderBasket(); renderDigest(); renderPrices(); renderAnomalies(); renderControls(); renderTrend();
+}
+
+function tile(label, value, note, warn) {
+  return h("div", { class: "tile" },
+    h("div", { class: "label", text: label }),
+    h("div", { class: "value", text: value }),
+    h("div", { class: "note" + (warn ? " flag" : ""), text: note }));
+}
+
+function renderTiles() {
+  const st = state.data.status, box = $("#tiles");
+  box.replaceChildren();
+  if (!st) { box.append(tile("Last collection", "—", "No readings yet")); return; }
+  const p = st.petrol, m = st.mandi;
+  const stale = !!st.last_fetch && (Date.now() - T(st.last_fetch)) / 3600e3 > 8;
+  box.append(
+    tile("Last collection", st.last_fetch ? ago(st.last_fetch) : "—",
+         stale ? "Stale — expected every 6 hours" : (st.last_fetch ? fullTime(T(st.last_fetch)) : ""), stale),
+    tile("Petrol", `${p.got} / ${p.expected} cities`,
+         p.missing.length && p.at ? "Missing: " + p.missing.join(", ") : (p.at ? "All cities reporting" : "No data yet"),
+         !!(p.missing.length && p.at)),
+    tile("Mandi rates", `${m.got} / ${m.expected} readings`,
+         "Gaps are normal: not every market reports daily"),
+    tile("Anomalies, 24h", String(st.anomalies_24h), "Flagged by the detector"),
+    tile("Readings stored", st.total_readings.toLocaleString(), "In the database"),
+  );
+}
+
+// City basket: what one city's items cost now, as picture cards.
+const PIC = { petrol: "⛽", diesel: "🛢️", Onion: "🧅", Tomato: "🍅", Potato: "🥔", Rice: "🍚", Wheat: "🌾",
+  "Tur Dal": "🫘", "Moong Dal": "🫘", "Urad Dal": "🫘", "Chana Dal": "🫘", Banana: "🍌", Apple: "🍎", Orange: "🍊" };
+const GROUPS = [["Fuel", ["petrol", "diesel"]], ["Vegetables", ["Onion", "Tomato", "Potato"]],
+  ["Grains", ["Rice", "Wheat"]], ["Dals", ["Tur Dal", "Moong Dal", "Urad Dal", "Chana Dal"]],
+  ["Fruit", ["Banana", "Apple", "Orange"]]];
+state.city = store.get("bs.city", "");
+$("#basket-city").addEventListener("change", (e) => { state.city = e.target.value; store.set("bs.city", state.city); renderBasket(); });
+
+function renderBasket() {
+  const d = state.data, box = $("#basket"), sel = $("#basket-city");
+  if (!d.cities.includes(state.city)) state.city = d.cities[0];
+  if (sel.options.length !== d.cities.length) sel.replaceChildren(...d.cities.map((c) => h("option", { value: c, text: c })));
+  sel.value = state.city;
+  box.replaceChildren();
+  const known = new Set(GROUPS.flatMap(([, items]) => items));
+  const groups = [...GROUPS, ["Other", d.commodities.filter((c) => !known.has(c))]];
+  const missing = [];
+  for (const [title, items] of groups) {
+    const cards = [];
+    for (const c of items.filter((x) => d.commodities.includes(x))) {
+      const cell = d.prices[`${state.city}|${c}`];
+      if (!cell) { missing.push(cap(c)); continue; }
+      const unit = unitOf(c).replace("₹", "");
+      const change = cell.pct == null ? "no earlier reading"
+        : cell.pct === 0 ? "no change" : (cell.pct > 0 ? "▲ +" : "▼ ") + cell.pct.toFixed(1) + "%";
+      const label = `${cap(c)} in ${state.city}: ${money(cell.price)} ${unitOf(c)}, ${change}, updated ${ago(cell.at)}`;
+      const on = c === state.commodity;
+      cards.push(h("button", { class: "item" + (on ? " sel" : ""), type: "button", title: label, "aria-label": label,
+          "aria-pressed": on ? "true" : "false", onclick: () => selectCommodity(c) },
+        h("span", { class: "pic", "aria-hidden": "true", text: PIC[c] || "🛒" }),
+        h("span", { class: "name", text: cap(c) }),
+        h("span", { class: "price" }, money(cell.price), h("small", { text: unit })),
+        h("span", { class: "foot", text: change + " · " + ago(cell.at) })));
+    }
+    if (cards.length) box.append(h("div", { class: "group-title", text: title }), h("div", { class: "basket" }, cards));
+  }
+  if (!box.children.length) box.append(h("p", { class: "empty", text: `No prices for ${state.city} yet.` }));
+  if (missing.length) box.append(h("p", { class: "missing-note",
+    text: `Not reported for ${state.city} recently: ${missing.join(", ")}. Mandis don't report every item every day.` }));
+}
+
+function renderDigest() {
+  const dg = state.data.digest, box = $("#digest");
+  box.replaceChildren();
+  if (!dg) {
+    box.append(h("p", { class: "empty", text: STATIC ? "No digest yet." : "No digest yet. Digests are written by the full pipeline run (./run_local.sh), not by “Refresh now”." }));
+    return;
+  }
+  box.append(h("p", { text: dg.summary }), h("div", { class: "meta", text: "Written " + ago(dg.created_at) + " · " + fullTime(T(dg.created_at)) }));
+}
+
+function renderPrices() {
+  const d = state.data, box = $("#prices");
+  const head = h("tr", {}, h("th", { scope: "col", text: "City" }),
+    d.commodities.map((c) => h("th", { scope: "col", class: c === state.commodity ? "sel" : "" },
+      cap(c), h("small", { text: d.units[c] || "₹/kg" }))));
+  const body = d.cities.map((city) => h("tr", {},
+    h("th", { scope: "row" }, h("span", { class: "dot", style: `background:${colorOf(city)}` }), city),
+    d.commodities.map((c) => {
+      const cell = d.prices[`${city}|${c}`];
+      const td = h("td", { class: c === state.commodity ? "sel" : "" });
+      if (!cell) { td.append(h("span", { class: "none", text: "—", title: "No reading" })); return td; }
+      const arrow = cell.pct == null ? "" : cell.pct > 0 ? "▲ " : cell.pct < 0 ? "▼ " : "";
+      const delta = cell.pct == null ? "no earlier reading" : arrow + (cell.pct > 0 ? "+" : "") + cell.pct.toFixed(1) + "%";
+      const tip = `${city} ${cap(c)}: ${money(cell.price)} (${fullTime(T(cell.at))})` +
+        (cell.prev_at ? ` · was ${money(cell.prev_price)} on ${fullTime(T(cell.prev_at))}` : "");
+      td.append(h("button", { class: "cell", type: "button", title: tip, "aria-label": tip,
+        onclick: () => selectCommodity(c) },
+        h("span", { class: "p", text: money(cell.price) }),
+        h("span", { class: "d", text: delta })));
+      return td;
+    })));
+  box.replaceChildren(h("table", {}, h("thead", {}, head), h("tbody", {}, body)));
+}
+
+const REASON = { z_score: "Outlier vs other cities", spike_24h: "Price jump in 24h" };
+function renderAnomalies() {
+  const list = state.data.anomalies, box = $("#anomalies");
+  if (!list.length) {
+    box.replaceChildren(h("p", { class: "empty",
+      text: "No anomalies in the last 7 days. The detector needs at least 3 earlier readings per item before it can flag anything, so the first few runs show none." }));
+    return;
+  }
+  box.replaceChildren(h("ul", { class: "feed" }, list.map((a) => h("li", {},
+    h("span", { class: "badge", text: REASON[a.reason] || a.reason }),
+    h("span", { class: "what", text: `${a.city} · ${cap(a.commodity)}` }),
+    h("time", { datetime: a.detected_at, text: ago(a.detected_at), title: fullTime(T(a.detected_at)) }),
+    h("span", { class: "detail", text:
+      `${money(a.price)} vs average ${money(a.national_avg)} · z ${a.z_score > 0 ? "+" : ""}${a.z_score.toFixed(2)}` +
+      (a.pct_change_24h != null ? ` · ${a.pct_change_24h > 0 ? "+" : ""}${a.pct_change_24h}% in 24h` : "") +
+      (a.count > 1 ? ` · flagged ${a.count}× since ${fullTime(T(a.first_detected))}` : "") })))));
+}
+
+// ── filters ────────────────────────────────────────────────────────────────
+function renderControls() {
+  const sel = $("#commodity");
+  if (!sel.options.length) {
+    for (const c of state.data.commodities) sel.append(h("option", { value: c, text: cap(c) }));
+  }
+  sel.value = state.commodity;
+  for (const b of document.querySelectorAll("#range button"))
+    b.setAttribute("aria-pressed", String(parseInt(b.dataset.days, 10) === state.days));
+}
+function selectCommodity(c, scroll = true) {
+  state.commodity = c; store.set("bs.commodity", c);
+  load();
+  if (!scroll) return;
+  const r = $("#chart").getBoundingClientRect();          // move only if the chart is out of view
+  if (r.top < 0 || r.top > window.innerHeight * 0.6) {
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    $("#h-trend").scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  }
+}
+$("#commodity").addEventListener("change", (e) => selectCommodity(e.target.value, false));
+$("#range").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.days = parseInt(b.dataset.days, 10); store.set("bs.days", state.days); load();
+});
+
+// ── trend chart ────────────────────────────────────────────────────────────
+function niceTicks(min, max, count = 5) {
+  if (min === max) { min -= 1; max += 1; }
+  const raw = (max - min) / count, mag = 10 ** Math.floor(Math.log10(raw)), n = raw / mag;
+  const step = (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * mag;
+  const out = [];
+  for (let v = Math.floor(min / step) * step; v <= Math.ceil(max / step) * step + step / 2; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+
+let chartCleanup = null;
+function renderTrend() {
+  const d = state.data, c = state.commodity;
+  $("#chart-title").replaceChildren(h("span", { class: "pic-sm", "aria-hidden": "true", text: PIC[c] || "🛒" }), `${cap(c)} price by city`);
+  $("#chart-unit").textContent = d.units[c] || "₹/kg";
+  if (chartCleanup) { chartCleanup(); chartCleanup = null; }
+
+  const cities = d.cities;
+  const visible = cities.filter((x) => !state.hidden.has(x));
+  const allPts = visible.flatMap((x) => d.series[x].map(([t, v]) => ({ city: x, t: +T(t), v })));
+  renderLegend();
+  renderTable();
+
+  const box = $("#chart");
+  if (!cities.some((x) => d.series[x].length)) {
+    box.replaceChildren(h("p", { class: "empty", text: "No readings for this item in this time range yet." }));
+    return;
+  }
+  if (!allPts.length) { box.replaceChildren(h("p", { class: "empty", text: "All cities are hidden — click a city below to show it." })); return; }
+
+  const W = Math.max(box.clientWidth || 640, 300), H = W < 520 ? 260 : 320;
+  const m = { l: 54, r: 18, t: 12, b: 28 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+
+  let t0 = Math.min(...allPts.map((p) => p.t)), t1 = Math.max(...allPts.map((p) => p.t));
+  if (t0 === t1) { t0 -= 30 * 60e3; t1 += 30 * 60e3; }
+  const ticks = niceTicks(Math.min(...allPts.map((p) => p.v)), Math.max(...allPts.map((p) => p.v)));
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const X = (t) => m.l + ((t - t0) / (t1 - t0)) * iw;
+  const Y = (v) => m.t + (1 - (v - y0) / (y1 - y0)) * ih;
+
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "presentation" });
+  // grid + y axis (hairline, solid)
+  for (const v of ticks) {
+    svg.append(s("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: v === y0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+    svg.append(s("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end" }, document.createTextNode(String(v))));
+  }
+  // x axis labels
+  const span = t1 - t0, n = W < 520 ? 3 : 5;
+  for (let i = 0; i < n; i++) {
+    const t = t0 + (span * i) / (n - 1), dt = new Date(t);
+    const label = span <= 36 * 3600e3 ? clock(dt) : dayLabel(dt);
+    const anchor = i === 0 ? "start" : i === n - 1 ? "end" : "middle";
+    svg.append(s("text", { x: X(t), y: H - 8, "text-anchor": anchor }, document.createTextNode(label)));
+  }
+  // lines + end dots
+  for (const city of visible) {
+    const pts = d.series[city].map(([t, v]) => [X(+T(t)), Y(v)]);
+    if (!pts.length) continue;
+    const col = colorOf(city);
+    if (pts.length > 1)
+      svg.append(s("path", { d: "M" + pts.map((p) => p.join(",")).join("L"), fill: "none", "data-city": city,
+        stroke: col, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    const [ex, ey] = pts[pts.length - 1];
+    svg.append(s("circle", { cx: ex, cy: ey, r: 4, fill: col, "data-city": city, stroke: "var(--surface)", "stroke-width": 2 }));
+  }
+  // hover layer
+  const hover = s("g", { visibility: "hidden", "pointer-events": "none" });
+  const cross = s("line", { y1: m.t, y2: m.t + ih, stroke: "var(--muted)", "stroke-width": 1 });
+  hover.append(cross);
+  const dots = new Map(visible.map((city) => {
+    const c2 = s("circle", { r: 5, fill: colorOf(city), stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" });
+    hover.append(c2); return [city, c2];
+  }));
+  svg.append(hover);
+  const hit = s("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent" });
+  svg.append(hit);
+
+  const plot = h("div", { class: "plot", tabindex: "0", role: "img",
+    "aria-label": `${cap(c)} price trend for ${visible.length} cities. Use left and right arrow keys to read values, or open the table view.` });
+  const tip = h("div", { class: "tip", hidden: true });
+  plot.append(svg, tip);
+  box.replaceChildren(plot);
+
+  const times = [...new Set(allPts.map((p) => p.t))].sort((a, b) => a - b);
+  const TOL = 12 * 3600e3;
+  function showAt(ti) {
+    const t = times[ti];
+    const rows = [];
+    for (const city of visible) {
+      let best = null;
+      for (const p of allPts) if (p.city === city && Math.abs(p.t - t) <= TOL && (!best || Math.abs(p.t - t) < Math.abs(best.t - t))) best = p;
+      const dot = dots.get(city);
+      if (best) { dot.setAttribute("cx", X(best.t)); dot.setAttribute("cy", Y(best.v)); dot.setAttribute("visibility", "visible"); rows.push(best); }
+      else dot.setAttribute("visibility", "hidden");
+    }
+    cross.setAttribute("x1", X(t)); cross.setAttribute("x2", X(t));
+    hover.setAttribute("visibility", "visible");
+    rows.sort((a, b) => b.v - a.v);
+    tip.replaceChildren(h("div", { class: "when", text: fullTime(new Date(t)) }),
+      ...rows.map((r) => h("div", { class: "row" },
+        h("span", { class: "key", style: `border-color:${colorOf(r.city)}` }),
+        h("span", { class: "nm", text: r.city }),
+        h("span", { class: "val", text: money(r.v) }))));
+    tip.hidden = false;
+    const pw = plot.clientWidth, tw = tip.offsetWidth, px = (X(t) / W) * pw;
+    tip.style.left = Math.max(0, px + 14 + tw > pw ? px - tw - 14 : px + 14) + "px";
+    tip.style.top = "8px";
+  }
+  function hide() { hover.setAttribute("visibility", "hidden"); tip.hidden = true; }
+  let cur = times.length - 1;
+  hit.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect();
+    const t = t0 + (((e.clientX - r.left) / r.width) * W - m.l) / iw * (t1 - t0);
+    let bi = 0;
+    for (let i = 1; i < times.length; i++) if (Math.abs(times[i] - t) < Math.abs(times[bi] - t)) bi = i;
+    cur = bi; showAt(bi);
+  });
+  hit.addEventListener("pointerleave", hide);
+  plot.addEventListener("focus", () => showAt(cur));
+  plot.addEventListener("blur", hide);
+  plot.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") cur = Math.max(0, cur - 1);
+    else if (e.key === "ArrowRight") cur = Math.min(times.length - 1, cur + 1);
+    else if (e.key === "Escape") return hide();
+    else return;
+    e.preventDefault(); showAt(cur);
+  });
+
+  const ro = new ResizeObserver(() => { if (Math.abs(box.clientWidth - W) > 8) renderTrend(); });
+  ro.observe(box);
+  chartCleanup = () => ro.disconnect();
+}
+
+// Hovering a legend item emphasises that city's line and dims the rest (colors never change).
+function focusCity(city) {
+  for (const el of document.querySelectorAll("#chart [data-city]"))
+    el.style.opacity = city && el.dataset.city !== city ? ".15" : "";
+}
+
+function renderLegend() {
+  const d = state.data, box = $("#legend");
+  box.replaceChildren(...d.cities.map((city) => {
+    const pts = d.series[city], last = pts.length ? pts[pts.length - 1][1] : null;
+    return h("button", { type: "button", "aria-pressed": String(!state.hidden.has(city)),
+      onmouseenter: () => focusCity(city), onfocus: () => focusCity(city),
+      onmouseleave: () => focusCity(null), onblur: () => focusCity(null),
+      onclick: () => { state.hidden.has(city) ? state.hidden.delete(city) : state.hidden.add(city); renderTrend(); } },
+      h("span", { class: "key", style: `border-color:${colorOf(city)}` }),
+      h("span", { class: "nm", text: city }),
+      h("span", { class: "last", text: last == null ? "—" : money(last) }));
+  }));
+}
+
+function renderTable() {            // the same data as the chart, no hover needed
+  const d = state.data, rows = new Map();
+  for (const city of d.cities) for (const [t, v] of d.series[city]) {
+    const key = t.slice(0, 13);     // bucket by hour
+    if (!rows.has(key)) rows.set(key, { t, vals: {} });
+    rows.get(key).vals[city] = v;
+  }
+  const list = [...rows.values()].sort((a, b) => (a.t < b.t ? 1 : -1)).slice(0, 80);
+  const box = $("#tbl-body");
+  if (!list.length) { box.replaceChildren(h("p", { class: "empty", text: "No data." })); return; }
+  box.replaceChildren(h("table", {},
+    h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Time" }), d.cities.map((c) => h("th", { scope: "col", text: c })))),
+    h("tbody", {}, list.map((r) => h("tr", {}, h("th", { scope: "row", text: fullTime(T(r.t)) }),
+      d.cities.map((c) => h("td", { text: r.vals[c] == null ? "—" : money(r.vals[c]) })))))));
+}
+
+// ── "Refresh now" ──────────────────────────────────────────────────────────
+const btn = $("#refresh");
+function setNotice(msg, opts = {}) {
+  const n = $("#notice");
+  n.textContent = msg;
+  n.classList.toggle("err", !!opts.err);
+  n.classList.toggle("keep", !!opts.keep);
+}
+async function pollRun() {
+  state.running = true; btn.disabled = true;
+  for (;;) {
+    let st;
+    try { st = await (await fetch("/api/run-status")).json(); } catch { break; }
+    if (!st.running) {
+      state.running = false; btn.disabled = false; btn.textContent = "Refresh now";
+      if (st.returncode === 0) setNotice("Collection finished at " + clock(new Date()) + ".", {});
+      else setNotice("Collection failed. " + (st.tail.slice(-2).join(" · ") || ""), { err: true, keep: true });
+      load(); if (view === "mandi") loadMandi(); return;
+    }
+    const secs = Math.round((Date.now() - T(st.started_at)) / 1000);
+    btn.textContent = `Collecting… ${secs}s`;
+    setNotice("Collecting prices (this can take 1–3 minutes — the data.gov.in API is slow)…", { keep: true });
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  state.running = false; btn.disabled = false; btn.textContent = "Refresh now";
+}
+btn.addEventListener("click", async () => {
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/run", { method: "POST", headers: { "X-Requested-With": "bhaavspy" } });
+    if (r.status === 202 || r.status === 409) pollRun();
+    else { setNotice("Could not start a collection run.", { err: true, keep: true }); btn.disabled = false; }
+  } catch { setNotice("Could not reach the server.", { err: true, keep: true }); btn.disabled = false; }
+});
+
+
+// ── views (tabs) ───────────────────────────────────────────────────────────
+let view = "overview";
+function switchView(v, updateHash = true) {
+  view = v === "mandi" ? "mandi" : "overview";
+  $("#main").hidden = view !== "overview";
+  $("#mandi").hidden = view !== "mandi";
+  for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", String(b.dataset.view === view));
+  if (updateHash) history.replaceState(null, "", view === "mandi" ? "#mandi" : location.pathname + location.search);
+  if (view === "mandi") loadMandi(); else if (state.data) renderTrend();   // re-measure the chart after being hidden
+}
+window.addEventListener("hashchange", () => {                  // back/forward, bookmarks, pasted #mandi links
+  const v = location.hash === "#mandi" ? "mandi" : "overview";
+  if (v !== view) switchView(v, false);
+});
+document.querySelector(".tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (b) switchView(b.dataset.view);
+});
+
+// ── mandi prices explorer ──────────────────────────────────────────────────
+// Rows arrive as compact lists: [commodity, variety, market, district, state, min, modal, max, change, date]
+const C = { commodity: 0, variety: 1, market: 2, district: 3, state: 4, min: 5, modal: 6, max: 7, change: 8, date: 9 };
+const COLS = [
+  ["commodity", "Commodity"], ["variety", "Variety"], ["market", "Market (APMC)"], ["district", "District"],
+  ["state", "State"], ["min", "Min", true], ["modal", "Modal", true], ["max", "Max", true],
+  ["change", "Change", true], ["date", "Date"],
+];
+const mandi = { data: null, rows: [], sort: { key: "commodity", dir: 1 }, page: 0, size: 50, best: "high" };
+const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+const rupee = (n) => (n == null ? "—" : "₹" + inr.format(n));
+const isoToDmy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—");
+const uniq = (arr) => [...new Set(arr)];
+const byText = (a, b) => a.localeCompare(b, "en", { sensitivity: "base" });
+
+async function loadMandi() {
+  try {
+    let data;
+    if (STATIC) data = window.__BHAAVSPY__.mandi || { rows: [], latest_date: null };
+    else {
+      const r = await fetch("/api/mandi");
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      data = await r.json();
+    }
+    mandi.data = data;
+    setupMandiFilters();
+    applyMandi();
+  } catch {
+    $("#bhav-line").textContent = "";
+    $("#bhav-meta").textContent = "Couldn't load mandi prices — is the dashboard server still running?";
+  }
+}
+
+function setupMandiFilters() {
+  const rows = mandi.data.rows;
+  const sel = $("#f-state"), cur = sel.value;
+  sel.replaceChildren(h("option", { value: "", text: "All states" }),
+    ...uniq(rows.map((r) => r[C.state])).sort(byText).map((x) => h("option", { value: x, text: x })));
+  sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "";
+  $("#dl-commodity").replaceChildren(...uniq(rows.map((r) => r[C.commodity])).sort(byText).map((x) => h("option", { value: x })));
+  // header (built once)
+  const head = $("#m-head");
+  if (!head.children.length) {
+    for (const [key, label, num] of COLS) {
+      const th = h("th", { scope: "col", class: num ? "n" : "", "data-key": key },
+        h("button", { type: "button", onclick: () => sortBy(key) }, label),
+        (key === "min" || key === "modal" || key === "max") ? h("small", { text: "₹/quintal" }) : null);
+      head.append(th);
+    }
+  }
+}
+
+function currentFilters() {
+  return { c: $("#f-commodity").value.trim().toLowerCase(), s: $("#f-state").value, m: $("#f-market").value.trim().toLowerCase() };
+}
+
+function applyMandi(resetPage = true) {
+  const rows = mandi.data.rows, f = currentFilters();
+  const sc = rows.filter((r) => (!f.c || r[C.commodity].toLowerCase().includes(f.c)) && (!f.s || r[C.state] === f.s));
+  mandi.rows = sc.filter((r) => !f.m || r[C.market].toLowerCase().includes(f.m));
+  // market suggestions follow the commodity + state filters (capped for speed)
+  $("#dl-market").replaceChildren(...uniq(sc.map((r) => r[C.market])).sort(byText).slice(0, 400).map((x) => h("option", { value: x })));
+  sortRows();
+  if (resetPage) mandi.page = 0;
+  renderBhav(); renderMandiTable(); renderBest();
+}
+
+function sortBy(key) {
+  mandi.sort = { key, dir: mandi.sort.key === key ? -mandi.sort.dir : 1 };
+  sortRows(); mandi.page = 0; renderMandiTable();
+}
+function sortRows() {
+  const { key, dir } = mandi.sort, i = C[key];
+  mandi.rows.sort((a, b) => {
+    const x = a[i], y = b[i];
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;                       // blanks always last
+    if (y == null) return -1;
+    const c = typeof x === "number" ? x - y : byText(String(x), String(y));
+    return (c || byText(a[C.market], b[C.market])) * dir;
+  });
+}
+
+function renderBhav() {
+  const d = mandi.data, rows = d.rows;
+  if (!rows.length) {
+    $("#bhav-line").textContent = "No mandi prices stored yet.";
+    $("#bhav-meta").textContent = STATIC ? "They appear after the next scheduled run."
+      : "Click “Refresh now” to collect them. data.gov.in publishes through the day, so early-morning runs see few markets.";
+    return;
+  }
+  const latest = rows.filter((r) => r[C.date] === d.latest_date);
+  const by = new Map();
+  for (const r of latest) { const e = by.get(r[C.commodity]) || { n: 0, sum: 0 }; e.n++; e.sum += r[C.modal]; by.set(r[C.commodity], e); }
+  const top = [...by].sort((a, b) => b[1].n - a[1].n).slice(0, 3)
+    .map(([name, e]) => `${name} ${rupee(Math.round(e.sum / e.n))}`);
+  const dt = d.latest_date ? new Date(d.latest_date + "T00:00:00") : null;
+  $("#bhav-line").textContent = `Mandi bhav ${dt ? "(" + dayLabel(dt) + ")" : ""}: ${top.join(" · ")}`;
+  $("#bhav-meta").textContent = `Average modal price per quintal across markets, for the most widely reported crops · Updated ${isoToDmy(d.latest_date)} · ` +
+    `${rows.length.toLocaleString("en-IN")} prices from ${uniq(rows.map((r) => r[C.state] + "|" + r[C.market])).length.toLocaleString("en-IN")} markets in ${uniq(rows.map((r) => r[C.state])).length} states`;
+}
+
+function chgCell(v) {
+  if (v == null) return h("span", { class: "chg none", title: "No earlier price stored for this market yet", text: "—" });
+  if (v === 0) return h("span", { class: "chg none", title: "Same as the previous recorded date", text: "no change" });
+  return h("span", { class: "chg", title: "Modal price vs. the previous recorded date",
+    text: `${v > 0 ? "▲" : "▼"} ${rupee(Math.abs(v))}` });
+}
+
+function renderMandiTable() {
+  for (const th of document.querySelectorAll("#m-head th"))
+    th.setAttribute("aria-sort", th.dataset.key === mandi.sort.key ? (mandi.sort.dir > 0 ? "ascending" : "descending") : "none");
+  const total = mandi.rows.length, pages = Math.max(1, Math.ceil(total / mandi.size));
+  mandi.page = Math.min(mandi.page, pages - 1);
+  const start = mandi.page * mandi.size, slice = mandi.rows.slice(start, start + mandi.size);
+  $("#m-count").textContent = total ? `${total.toLocaleString("en-IN")} results` : "";
+  $("#m-range").textContent = total ? `${start + 1}–${start + slice.length} of ${total.toLocaleString("en-IN")} · page ${mandi.page + 1} of ${pages}` : "";
+  $("#m-prev").disabled = mandi.page === 0;
+  $("#m-next").disabled = mandi.page >= pages - 1;
+  $("#m-csv").disabled = !total;
+  const body = $("#m-body");
+  if (!total) {
+    body.replaceChildren(h("tr", {}, h("td", { colspan: COLS.length, class: "txt" },
+      h("p", { class: "empty", text: mandi.data.rows.length ? "No prices match these filters." : "Nothing to show yet." }))));
+    return;
+  }
+  body.replaceChildren(...slice.map((r) => h("tr", {},
+    h("td", { class: "txt" }, h("button", { class: "linkish", type: "button", title: "Show only " + r[C.commodity],
+      onclick: () => { $("#f-commodity").value = r[C.commodity]; applyMandi(); } }, r[C.commodity])),
+    h("td", { class: "txt", text: r[C.variety] || "—" }),
+    h("td", { class: "txt", text: r[C.market] }),
+    h("td", { class: "txt", text: r[C.district] }),
+    h("td", { class: "txt", text: r[C.state] }),
+    h("td", { class: "n", text: rupee(r[C.min]) }),
+    h("td", { class: "n modal", text: rupee(r[C.modal]) }),
+    h("td", { class: "n", text: rupee(r[C.max]) }),
+    h("td", { class: "n" }, chgCell(r[C.change])),
+    h("td", { text: isoToDmy(r[C.date]) }))));
+}
+
+// "Where it sells highest/lowest": one commodity, one bar per market, ranked.
+function renderBest() {
+  const sec = $("#best-sec"), rows = mandi.rows;
+  const names = uniq(rows.map((r) => r[C.commodity]));
+  const markets = new Map();
+  if (names.length === 1) for (const r of rows) {
+    const k = r[C.state] + "|" + r[C.market], e = markets.get(k) || { market: r[C.market], state: r[C.state], n: 0, sum: 0, lo: Infinity, hi: -Infinity };
+    e.n++; e.sum += r[C.modal];
+    if (r[C.min] != null) e.lo = Math.min(e.lo, r[C.min]);
+    if (r[C.max] != null) e.hi = Math.max(e.hi, r[C.max]);
+    markets.set(k, e);
+  }
+  if (names.length !== 1 || markets.size < 2) { sec.hidden = true; return; }
+  sec.hidden = false;
+  const list = [...markets.values()].map((e) => ({ ...e, avg: e.sum / e.n }))
+    .sort((a, b) => (mandi.best === "high" ? b.avg - a.avg : a.avg - b.avg)).slice(0, 10);
+  const maxV = Math.max(...list.map((e) => e.avg));
+  $("#h-best").textContent = `Where ${names[0]} sells ${mandi.best === "high" ? "highest" : "lowest"}`;
+  $("#best-sub").textContent = `Modal price, ₹ per quintal · average across varieties · ${list.length} of ${markets.size} markets`;
+  $("#best").replaceChildren(...list.map((e) => h("div", { class: "bar-row",
+    title: `${e.market}, ${e.state} — modal ${rupee(Math.round(e.avg))}` + (isFinite(e.lo) && isFinite(e.hi) ? `, range ${rupee(e.lo)}–${rupee(e.hi)}` : "") },
+    h("span", { class: "nm" }, e.market, h("small", { text: e.state })),
+    h("span", { class: "bar-track" }, h("div", { class: "bar", style: `width:${(e.avg / maxV) * 100}%` })),
+    h("span", { class: "v", text: rupee(Math.round(e.avg)) }))));
+  for (const b of document.querySelectorAll("#best-mode button")) b.setAttribute("aria-pressed", String(b.dataset.mode === mandi.best));
+}
+
+// CSV of everything that matches the filters (not just the visible page).
+function csvCell(v) {
+  if (v == null) return "";
+  let t = String(v);
+  if (/^[=+\-@\t\r]/.test(t) && typeof v !== "number") t = "'" + t;      // stop spreadsheet formula injection
+  return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+function downloadCsv() {
+  const head = ["Commodity", "Variety", "Market", "District", "State", "Min (₹/quintal)", "Modal (₹/quintal)", "Max (₹/quintal)", "Change vs previous (₹)", "Date"];
+  const lines = [head, ...mandi.rows.map((r) => [...r.slice(0, 9), r[C.date]])].map((row) => row.map(csvCell).join(","));
+  const url = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  const a = h("a", { href: url, download: `mandi-prices-${mandi.data.latest_date || "export"}.csv` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+let filterTimer = null;
+for (const id of ["#f-commodity", "#f-market"]) $(id).addEventListener("input", () => { clearTimeout(filterTimer); filterTimer = setTimeout(applyMandi, 150); });
+$("#f-state").addEventListener("change", () => applyMandi());
+$("#f-clear").addEventListener("click", () => { $("#f-commodity").value = ""; $("#f-market").value = ""; $("#f-state").value = ""; applyMandi(); });
+$("#m-prev").addEventListener("click", () => { mandi.page--; renderMandiTable(); });
+$("#m-next").addEventListener("click", () => { mandi.page++; renderMandiTable(); });
+$("#m-size").addEventListener("change", (e) => { mandi.size = parseInt(e.target.value, 10); mandi.page = 0; renderMandiTable(); });
+$("#m-csv").addEventListener("click", downloadCsv);
+$("#best-mode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { mandi.best = b.dataset.mode; renderBest(); } });
+
+// ── start ──────────────────────────────────────────────────────────────────
+if (STATIC) {
+  btn.style.display = "none";                 // nothing to refresh without a server
+  load();
+  setInterval(() => {                         // keep "x min ago" labels current; leave the chart alone
+    if (!document.hidden) { renderTiles(); renderDigest(); renderPrices(); renderAnomalies(); }
+  }, 60000);
+} else {
+  load().then(async () => {
+    try { const st = await (await fetch("/api/run-status")).json(); if (st.running) pollRun(); } catch {}
+  });
+  setInterval(() => { if (!document.hidden && !state.running) { load(); if (view === "mandi") loadMandi(); } }, 30000);
+}
+switchView(location.hash === "#mandi" ? "mandi" : "overview", false);
+</script>
+</body>
+</html>
