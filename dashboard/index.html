@@ -92,7 +92,7 @@
   th, td { padding: 8px 10px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
   thead th { color: var(--ink-2); font-weight: 600; vertical-align: bottom; }
-  thead th small { display: block; font-weight: 400; color: var(--muted); font-size: .75rem; }
+  thead th small, #prices tbody th small { display: block; font-weight: 400; color: var(--muted); font-size: .75rem; }
   tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
   tbody th { font-weight: 500; text-align: left; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: baseline; }
@@ -178,6 +178,10 @@
   .basket-head .hint { color: var(--muted); font-size: .82rem; }
   .group-title { color: var(--ink-2); font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 8px; }
   .group-title:first-child { margin-top: 0; }
+  .section-title { font-size: .95rem; font-weight: 650; margin: 22px 0 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .section-title:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .section-title + .group-title { margin-top: 6px; }
+  .prices-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 10px; }
   .basket { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
   .item { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; text-align: left;
           background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; cursor: pointer;
@@ -284,7 +288,14 @@
 
     <section aria-labelledby="h-prices">
       <h2 id="h-prices">Latest prices <span class="hint">change vs. the previous reading at least 1h earlier · click a price to chart it</span></h2>
-      <div class="card"><div class="scroll" id="prices"></div></div>
+      <div class="card">
+        <div class="prices-head"><span class="seg" id="prices-kind" role="group" aria-label="Which prices">
+          <button type="button" data-kind="fuel">Fuel</button>
+          <button type="button" data-kind="mandi">Wholesale (mandi)</button>
+          <button type="button" data-kind="retail">Retail (shops)</button>
+        </span></div>
+        <div class="scroll" id="prices"></div>
+      </div>
     </section>
 
     <section aria-labelledby="h-anom">
@@ -392,6 +403,13 @@ function ago(ts) {
 }
 const unitOf = (c) => (state.data && state.data.units[c]) || "₹/kg";
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+// Items are fuel, wholesale (mandi) food, or retail (shop) food. Retail items are
+// stored as "Onion (retail)"; on the page the section heading says "retail" instead.
+const RETAIL_SUFFIX = " (retail)";
+const kindOf = (c) => c === "petrol" || c === "diesel" ? "fuel" : c.endsWith(RETAIL_SUFFIX) ? "retail" : "mandi";
+const baseName = (c) => cap(c.endsWith(RETAIL_SUFFIX) ? c.slice(0, -RETAIL_SUFFIX.length) : c);
+const KINDS = [["fuel", "Fuel", "at the pump"], ["mandi", "Wholesale", "mandi price"], ["retail", "Retail", "shop price"]];
+const kindLabel = (k) => KINDS.find(([id]) => id === k)[1];
 // Static mode: publish.py embeds a snapshot as window.__BHAAVSPY__ (no server behind the page).
 const STATIC = !!window.__BHAAVSPY__;
 const store = {
@@ -487,18 +505,22 @@ function renderTiles() {
 // City basket: what one city's items cost now, as picture cards.
 const PIC = { petrol: "⛽", diesel: "🛢️", Onion: "🧅", Tomato: "🍅", Potato: "🥔", Rice: "🍚", Wheat: "🌾",
   "Tur Dal": "🫘", "Moong Dal": "🫘", "Urad Dal": "🫘", "Chana Dal": "🫘", Banana: "🍌", Apple: "🍎", Orange: "🍊" };
-const GROUPS = [["Fuel", ["petrol", "diesel"]], ["Vegetables", ["Onion", "Tomato", "Potato"]],
-  ["Grains", ["Rice", "Wheat"]], ["Dals", ["Tur Dal", "Moong Dal", "Urad Dal", "Chana Dal"]],
-  ["Fruit", ["Banana", "Apple", "Orange"]],
-  ["Shop prices (retail)", ["Rice (retail)", "Wheat (retail)", "Atta (retail)", "Tur Dal (retail)",
-    "Moong Dal (retail)", "Urad Dal (retail)", "Chana Dal (retail)", "Masoor Dal (retail)",
-    "Onion (retail)", "Potato (retail)", "Tomato (retail)", "Banana (retail)", "Sugar (retail)",
-    "Milk (retail)", "Mustard Oil (retail)", "Sunflower Oil (retail)", "Salt (retail)"]]];
+const R = (items) => items.map((x) => x + RETAIL_SUFFIX);
+const SECTIONS = [
+  ["fuel", "Fuel · at the pump", [["", ["petrol", "diesel"]]]],
+  ["mandi", "Wholesale · mandi", [["Vegetables", ["Onion", "Tomato", "Potato"]], ["Grains", ["Rice", "Wheat"]],
+    ["Dals", ["Tur Dal", "Moong Dal", "Urad Dal", "Chana Dal"]], ["Fruit", ["Banana", "Apple", "Orange"]]]],
+  ["retail", "Retail · shop prices", [["Vegetables", R(["Onion", "Tomato", "Potato"])],
+    ["Grains & flour", R(["Rice", "Wheat", "Atta"])],
+    ["Dals", R(["Tur Dal", "Moong Dal", "Urad Dal", "Chana Dal", "Masoor Dal"])],
+    ["Fruit", R(["Banana"])],
+    ["Other staples", R(["Sugar", "Milk", "Mustard Oil", "Sunflower Oil", "Salt"])]]],
+];
 // Retail items reuse the picture of the same food; the rest get their own.
 Object.assign(PIC, { "Atta": "🌾", "Masoor Dal": "🫘", "Sugar": "🍬", "Milk": "🥛",
   "Mustard Oil": "🫙", "Sunflower Oil": "🌻", "Salt": "🧂" });
-for (const [, items] of GROUPS) for (const c of items)
-  if (c.endsWith(" (retail)") && !PIC[c]) PIC[c] = PIC[c.slice(0, -9)];
+for (const [, , groups] of SECTIONS) for (const [, items] of groups) for (const c of items)
+  if (!PIC[c]) PIC[c] = PIC[baseName(c)];
 state.city = store.get("bs.city", "");
 $("#basket-city").addEventListener("change", (e) => { state.city = e.target.value; store.set("bs.city", state.city); renderBasket(); });
 
@@ -508,27 +530,33 @@ function renderBasket() {
   if (sel.options.length !== d.cities.length) sel.replaceChildren(...d.cities.map((c) => h("option", { value: c, text: c })));
   sel.value = state.city;
   box.replaceChildren();
-  const known = new Set(GROUPS.flatMap(([, items]) => items));
-  const groups = [...GROUPS, ["Other", d.commodities.filter((c) => !known.has(c))]];
+  const known = new Set(SECTIONS.flatMap(([, , groups]) => groups.flatMap(([, items]) => items)));
+  const other = d.commodities.filter((c) => !known.has(c));
+  const sections = other.length ? [...SECTIONS, ["other", "Other", [["", other]]]] : SECTIONS;
   const missing = [];
-  for (const [title, items] of groups) {
+  for (const [kind, heading, groups] of sections) {
+   const sectionStart = box.children.length;
+   for (const [title, items] of groups) {
     const cards = [];
     for (const c of items.filter((x) => d.commodities.includes(x))) {
       const cell = d.prices[`${state.city}|${c}`];
-      if (!cell) { missing.push(cap(c)); continue; }
+      if (!cell) { missing.push(`${baseName(c)} (${kind === "retail" ? "retail" : kind === "mandi" ? "mandi" : "pump"})`); continue; }
       const unit = unitOf(c).replace("₹", "");
       const change = cell.pct == null ? "no earlier reading"
         : cell.pct === 0 ? "no change" : (cell.pct > 0 ? "▲ +" : "▼ ") + cell.pct.toFixed(1) + "%";
-      const label = `${cap(c)} in ${state.city}: ${money(cell.price)} ${unitOf(c)}, ${change}, updated ${ago(cell.at)}`;
+      const label = `${baseName(c)} (${kind === "other" ? "" : kindLabel(kind).toLowerCase()}) in ${state.city}: ${money(cell.price)} ${unitOf(c)}, ${change}, updated ${ago(cell.at)}`;
       const on = c === state.commodity;
       cards.push(h("button", { class: "item" + (on ? " sel" : ""), type: "button", title: label, "aria-label": label,
           "aria-pressed": on ? "true" : "false", onclick: () => selectCommodity(c) },
         h("span", { class: "pic", "aria-hidden": "true", text: PIC[c] || "🛒" }),
-        h("span", { class: "name", text: cap(c) }),
+        h("span", { class: "name", text: baseName(c) }),
         h("span", { class: "price" }, money(cell.price), h("small", { text: unit })),
         h("span", { class: "foot", text: change + " · " + ago(cell.at) })));
     }
-    if (cards.length) box.append(h("div", { class: "group-title", text: title }), h("div", { class: "basket" }, cards));
+    if (cards.length) box.append(...(title ? [h("div", { class: "group-title", text: title })] : []), h("div", { class: "basket" }, cards));
+   }
+   if (box.children.length > sectionStart)                 // section heading only if it has cards
+     box.insertBefore(h("h3", { class: "section-title", text: heading }), box.children[sectionStart]);
   }
   if (!box.children.length) box.append(h("p", { class: "empty", text: `No prices for ${state.city} yet.` }));
   if (missing.length) box.append(h("p", { class: "missing-note",
@@ -545,21 +573,33 @@ function renderDigest() {
   box.append(h("p", { text: dg.summary }), h("div", { class: "meta", text: "Written " + ago(dg.created_at) + " · " + fullTime(T(dg.created_at)) }));
 }
 
+state.pricesKind = store.get("bs.pricesKind", "");
+$("#prices-kind").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.pricesKind = b.dataset.kind; store.set("bs.pricesKind", state.pricesKind); renderPrices();
+});
+
 function renderPrices() {
   const d = state.data, box = $("#prices");
-  const head = h("tr", {}, h("th", { scope: "col", text: "City" }),
-    d.commodities.map((c) => h("th", { scope: "col", class: c === state.commodity ? "sel" : "" },
-      cap(c), h("small", { text: d.units[c] || "₹/kg" }))));
-  const body = d.cities.map((city) => h("tr", {},
-    h("th", { scope: "row" }, h("span", { class: "dot", style: `background:${colorOf(city)}` }), city),
-    d.commodities.map((c) => {
+  if (!KINDS.some(([k]) => k === state.pricesKind)) state.pricesKind = kindOf(state.commodity);
+  for (const b of document.querySelectorAll("#prices-kind button"))
+    b.setAttribute("aria-pressed", String(b.dataset.kind === state.pricesKind));
+  // One row per item, one column per city: eight cities fit across the screen.
+  const items = d.commodities.filter((c) => kindOf(c) === state.pricesKind);
+  const head = h("tr", {}, h("th", { scope: "col", text: "Item" }),
+    d.cities.map((city) => h("th", { scope: "col" },
+      h("span", { class: "dot", style: `background:${colorOf(city)}` }), city)));
+  const body = items.map((c) => h("tr", {},
+    h("th", { scope: "row", class: c === state.commodity ? "sel" : "" },
+      baseName(c), h("small", { text: d.units[c] || "₹/kg" })),
+    d.cities.map((city) => {
       const cell = d.prices[`${city}|${c}`];
       const td = h("td", { class: c === state.commodity ? "sel" : "" });
       if (!cell) { td.append(h("span", { class: "none", text: "—", title: "No reading" })); return td; }
       const arrow = cell.pct == null ? "" : cell.pct > 0 ? "▲ " : cell.pct < 0 ? "▼ " : "";
-      const delta = cell.pct == null ? "no earlier reading" : arrow + (cell.pct > 0 ? "+" : "") + cell.pct.toFixed(1) + "%";
-      const tip = `${city} ${cap(c)}: ${money(cell.price)} (${fullTime(T(cell.at))})` +
-        (cell.prev_at ? ` · was ${money(cell.prev_price)} on ${fullTime(T(cell.prev_at))}` : "");
+      const delta = cell.pct == null ? "new" : arrow + (cell.pct > 0 ? "+" : "") + cell.pct.toFixed(1) + "%";
+      const tip = `${city} ${baseName(c)} (${kindLabel(kindOf(c)).toLowerCase()}): ${money(cell.price)} (${fullTime(T(cell.at))})` +
+        (cell.prev_at ? ` · was ${money(cell.prev_price)} on ${fullTime(T(cell.prev_at))}` : " · no earlier reading yet");
       td.append(h("button", { class: "cell", type: "button", title: tip, "aria-label": tip,
         onclick: () => selectCommodity(c) },
         h("span", { class: "p", text: money(cell.price) }),
@@ -591,7 +631,11 @@ function renderAnomalies() {
 function renderControls() {
   const sel = $("#commodity");
   if (!sel.options.length) {
-    for (const c of state.data.commodities) sel.append(h("option", { value: c, text: cap(c) }));
+    for (const [kind, label, note] of KINDS) {
+      const items = state.data.commodities.filter((c) => kindOf(c) === kind);
+      if (items.length) sel.append(h("optgroup", { label: `${label} (${note})` },
+        items.map((c) => h("option", { value: c, text: baseName(c) }))));
+    }
   }
   sel.value = state.commodity;
   for (const b of document.querySelectorAll("#range button"))
@@ -626,7 +670,7 @@ function niceTicks(min, max, count = 5) {
 let chartCleanup = null;
 function renderTrend() {
   const d = state.data, c = state.commodity;
-  $("#chart-title").replaceChildren(h("span", { class: "pic-sm", "aria-hidden": "true", text: PIC[c] || "🛒" }), `${cap(c)} price by city`);
+  $("#chart-title").replaceChildren(h("span", { class: "pic-sm", "aria-hidden": "true", text: PIC[c] || "🛒" }), `${baseName(c)} · ${kindLabel(kindOf(c)).toLowerCase()} price by city`);
   $("#chart-unit").textContent = d.units[c] || "₹/kg";
   if (chartCleanup) { chartCleanup(); chartCleanup = null; }
 
