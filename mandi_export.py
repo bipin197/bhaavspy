@@ -18,6 +18,7 @@ tmpdir = tempfile.mkdtemp(prefix="bhaavspy-export-")
 os.environ["BHAAVSPY_DB"] = os.path.join(tmpdir, "export.db")   # before config is imported
 
 import db                                              # noqa: E402
+import retail_collect                                  # noqa: E402
 from agents.mandi_market_collector import MandiMarketCollector  # noqa: E402
 
 MARKET_COLS = ("state", "district", "market", "commodity", "variety", "grade",
@@ -40,14 +41,18 @@ def main(out_path):
         print("Nothing collected — data.gov.in unreachable or empty.")
         return 2
 
+    national = retail_collect.national_rows()
+
     # Hash of the prices only (no timestamps), so an unchanged snapshot can be skipped.
     basis = json.dumps([[tuple(m.values()) for m in market],
-                        [(r["city"], r["commodity"], r["price"]) for r in readings]], sort_keys=True)
+                        [(r["city"], r["commodity"], r["price"]) for r in readings],
+                        national], sort_keys=True)
     bundle = {
         "exported_at": datetime.utcnow().isoformat(),
         "content_hash": hashlib.sha256(basis.encode()).hexdigest(),
         "market_prices": market,
         "readings": readings,
+        "national_retail": national,
     }
     with open(out_path, "w") as f:
         json.dump(bundle, f, separators=(",", ":"))

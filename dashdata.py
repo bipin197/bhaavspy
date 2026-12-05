@@ -127,6 +127,16 @@ def latest_batch(conn, category):
     return last, rows
 
 
+def build_national(conn):
+    """Latest all-India average retail price per item."""
+    try:
+        rows = conn.execute(
+            "SELECT item, price, price_date FROM national_retail ORDER BY price_date ASC").fetchall()
+    except sqlite3.OperationalError:          # database from before this feature
+        return {}
+    return {r["item"]: {"price": r["price"], "date": r["price_date"]} for r in rows}
+
+
 def build_status(conn):
     total = conn.execute("SELECT COUNT(*) AS n FROM price_readings").fetchone()["n"]
     last_any = conn.execute("SELECT MAX(fetched_at) AS t FROM price_readings").fetchone()["t"]
@@ -227,7 +237,7 @@ def build_mandi_payload(db_path):
 def empty_payload():
     return {
         "ready": False, "cities": CITIES, "commodities": COMMODITIES, "units": UNITS,
-        "prices": {}, "series": {c: [] for c in CITIES}, "anomalies": [],
+        "prices": {}, "national": {}, "series": {c: [] for c in CITIES}, "anomalies": [],
         "digest": None, "status": None,
     }
 
@@ -243,6 +253,7 @@ def build_payload(db_path, commodity, days):
             "commodities": COMMODITIES,
             "units": UNITS,
             "prices": build_prices(conn),
+            "national": build_national(conn),
             "series": build_series(conn, commodity, days),
             "anomalies": build_anomalies(conn),
             "digest": build_digest(conn),

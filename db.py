@@ -67,6 +67,14 @@ def init_db():
         );
         CREATE INDEX IF NOT EXISTS idx_mandi_commodity
             ON mandi_prices(commodity, arrival_date);
+
+        -- All-India average retail prices (Department of Consumer Affairs).
+        CREATE TABLE IF NOT EXISTS national_retail (
+            price_date TEXT NOT NULL,      -- the "As on" date the source shows
+            item       TEXT NOT NULL,      -- app name, e.g. 'Onion (retail)'
+            price      REAL NOT NULL,
+            PRIMARY KEY (price_date, item)
+        );
     """)
     conn.commit()
     conn.close()
@@ -160,6 +168,17 @@ def insert_digest(summary, anomaly_ids):
     )
     conn.commit()
     conn.close()
+
+
+def upsert_national_retail(rows):
+    """Insert or update dicts of price_date, item, price."""
+    conn = get_conn()
+    conn.executemany(
+        "INSERT OR REPLACE INTO national_retail (price_date, item, price) VALUES (:price_date, :item, :price)",
+        rows)
+    conn.commit()
+    conn.close()
+    return len(rows)
 
 
 def upsert_mandi_prices(rows):

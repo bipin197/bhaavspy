@@ -8,9 +8,9 @@ City-by-city retail prices are a separate collector, agents/retail_collector.py.
     python retail_collect.py          fetch today's table and store it
     python retail_collect.py --show   print the latest stored table
 
-The site's terms ask for permission before its material is republished, so these
-prices go to their own local file (data/retail.db, git-ignored). They are not
-written to bhaavspy.db, which is published with the dashboard.
+Everything fetched is kept in a local file (data/retail.db, git-ignored). The
+items the dashboard shows in its retail section are also handed to the site with
+the mandi bundle (mandi_export.py), credited to the department as its terms ask.
 
 Only the openly readable home page is requested; the report pages behind a
 captcha are not used.
@@ -19,10 +19,11 @@ import os
 import re
 import sqlite3
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from html.parser import HTMLParser
 
 from agents.http_util import TIMEOUT, make_session
+from config import RETAIL_COMMODITIES
 
 URL = "https://fcainfoweb.nic.in/"
 DB_PATH = os.getenv("BHAAVSPY_RETAIL_DB", "data/retail.db")
@@ -114,6 +115,20 @@ def store(date, rows):
             [(date, item, price, "per_kg" if item in PER_KG else None, now) for item, price in rows],
         )
     conn.close()
+
+
+def national_rows(days=60):
+    """Stored averages for the dashboard's retail items, under their app names."""
+    if not os.path.exists(DB_PATH):
+        return []
+    app_name = {feed: name for name, (feed, _) in RETAIL_COMMODITIES.items()}
+    since = (datetime.utcnow() - timedelta(days=days)).date().isoformat()
+    conn = connect()
+    rows = conn.execute(
+        "SELECT price_date, item, price FROM retail_prices WHERE price_date >= ? ORDER BY price_date, item",
+        (since,)).fetchall()
+    conn.close()
+    return [{"price_date": d, "item": app_name[i], "price": p} for d, i, p in rows if i in app_name]
 
 
 def show():

@@ -193,6 +193,9 @@
   .item .price { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
   .item .price small { font-size: .75rem; font-weight: 400; color: var(--ink-2); margin-left: 3px; }
   .item .foot { font-size: .76rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .item .india { grid-column: 2; font-size: .76rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .source-note { margin: 8px 0 0; font-size: .8rem; color: var(--ink-2); }
+  .source-note a { color: inherit; }
   .item.sel { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
   .chart-head .title .pic-sm { margin-right: 6px; }
   /* wide screens: cards on the left, the chart beside them and kept in view */
@@ -502,6 +505,17 @@ function renderTiles() {
   );
 }
 
+const shortDate = (iso) => dayLabel(new Date(iso + "T00:00:00"));
+// Required credit for the retail figures: city prices and all-India averages.
+function retailSource() {
+  const link = (href, text) => h("a", { href, target: "_blank", rel: "noopener", text });
+  const dates = Object.values(state.data.national || {}).map((n) => n.date).sort();
+  return h("p", { class: "source-note" }, "Retail prices: ",
+    link("https://fcainfoweb.nic.in/", "Department of Consumer Affairs, Price Monitoring System"),
+    " (city prices read through ", link("https://cpi.reclaimchennai.city/", "cpi.reclaimchennai.city"), ")",
+    dates.length ? `. All-India averages as on ${shortDate(dates[dates.length - 1])}.` : ".");
+}
+
 // City basket: what one city's items cost now, as picture cards.
 const PIC = { petrol: "⛽", diesel: "🛢️", Onion: "🧅", Tomato: "🍅", Potato: "🥔", Rice: "🍚", Wheat: "🌾",
   "Tur Dal": "🫘", "Moong Dal": "🫘", "Urad Dal": "🫘", "Chana Dal": "🫘", Banana: "🍌", Apple: "🍎", Orange: "🍊" };
@@ -544,19 +558,23 @@ function renderBasket() {
       const unit = unitOf(c).replace("₹", "");
       const change = cell.pct == null ? "no earlier reading"
         : cell.pct === 0 ? "no change" : (cell.pct > 0 ? "▲ +" : "▼ ") + cell.pct.toFixed(1) + "%";
-      const label = `${baseName(c)} (${kind === "other" ? "" : kindLabel(kind).toLowerCase()}) in ${state.city}: ${money(cell.price)} ${unitOf(c)}, ${change}, updated ${ago(cell.at)}`;
+      const nat = (d.national || {})[c];
+      const label = `${baseName(c)} (${kind === "other" ? "" : kindLabel(kind).toLowerCase()}) in ${state.city}: ${money(cell.price)} ${unitOf(c)}, ${change}, updated ${ago(cell.at)}` +
+        (nat ? `. All-India average ${money(nat.price)} on ${shortDate(nat.date)}` : "");
       const on = c === state.commodity;
       cards.push(h("button", { class: "item" + (on ? " sel" : ""), type: "button", title: label, "aria-label": label,
           "aria-pressed": on ? "true" : "false", onclick: () => selectCommodity(c) },
         h("span", { class: "pic", "aria-hidden": "true", text: PIC[c] || "🛒" }),
         h("span", { class: "name", text: baseName(c) }),
         h("span", { class: "price" }, money(cell.price), h("small", { text: unit })),
-        h("span", { class: "foot", text: change + " · " + ago(cell.at) })));
+        h("span", { class: "foot", text: change + " · " + ago(cell.at) }),
+        nat ? h("span", { class: "india", text: `India avg ${money(nat.price)} · ${shortDate(nat.date)}` }) : null));
     }
     if (cards.length) box.append(...(title ? [h("div", { class: "group-title", text: title })] : []), h("div", { class: "basket" }, cards));
    }
    if (box.children.length > sectionStart)                 // section heading only if it has cards
      box.insertBefore(h("h3", { class: "section-title", text: heading }), box.children[sectionStart]);
+   if (kind === "retail" && box.children.length > sectionStart) box.append(retailSource());
   }
   if (!box.children.length) box.append(h("p", { class: "empty", text: `No prices for ${state.city} yet.` }));
   if (missing.length) box.append(h("p", { class: "missing-note",
@@ -588,7 +606,8 @@ function renderPrices() {
   const items = d.commodities.filter((c) => kindOf(c) === state.pricesKind);
   const head = h("tr", {}, h("th", { scope: "col", text: "Item" }),
     d.cities.map((city) => h("th", { scope: "col" },
-      h("span", { class: "dot", style: `background:${colorOf(city)}` }), city)));
+      h("span", { class: "dot", style: `background:${colorOf(city)}` }), city)),
+    state.pricesKind === "retail" ? h("th", { scope: "col", text: "All-India avg" }) : null);
   const body = items.map((c) => h("tr", {},
     h("th", { scope: "row", class: c === state.commodity ? "sel" : "" },
       baseName(c), h("small", { text: d.units[c] || "₹/kg" })),
@@ -605,8 +624,17 @@ function renderPrices() {
         h("span", { class: "p", text: money(cell.price) }),
         h("span", { class: "d", text: delta })));
       return td;
-    })));
-  box.replaceChildren(h("table", {}, h("thead", {}, head), h("tbody", {}, body)));
+    }),
+    state.pricesKind === "retail" ? nationalCell(c) : null));
+  box.replaceChildren(h("table", {}, h("thead", {}, head), h("tbody", {}, body)),
+    ...(state.pricesKind === "retail" ? [retailSource()] : []));
+}
+
+function nationalCell(c) {
+  const nat = (state.data.national || {})[c];
+  return h("td", { class: c === state.commodity ? "sel" : "" },
+    nat ? h("span", { title: `All-India average on ${shortDate(nat.date)}`, text: money(nat.price) })
+        : h("span", { class: "none", text: "—" }));
 }
 
 const REASON = { z_score: "Outlier vs other cities", spike_24h: "Price jump in 24h" };

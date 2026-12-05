@@ -8,8 +8,10 @@ City readings are added once, keyed by city + commodity + original timestamp.
 """
 import json
 import sys
+from datetime import date
 
 import db
+from config import RETAIL_COMMODITIES
 
 MARKET_COLS = ("state", "district", "market", "commodity", "variety", "grade",
                "arrival_date", "min_price", "max_price", "modal_price")
@@ -31,6 +33,15 @@ def clean_market(m):
     return row if row["modal_price"] > 0 else None
 
 
+def clean_national(n):
+    try:
+        row = {"price_date": date.fromisoformat(n["price_date"]).isoformat(),
+               "item": n["item"], "price": float(n["price"])}
+    except (KeyError, TypeError, ValueError):
+        return None
+    return row if row["item"] in RETAIL_COMMODITIES and row["price"] > 0 else None
+
+
 def main(path):
     with open(path) as f:
         bundle = json.load(f)
@@ -38,6 +49,10 @@ def main(path):
 
     market = [r for r in map(clean_market, bundle.get("market_prices", [])) if r]
     stored = db.upsert_mandi_prices(market) if market else 0
+
+    national = [r for r in map(clean_national, bundle.get("national_retail", [])) if r]
+    if national:
+        db.upsert_national_retail(national)
 
     conn = db.get_conn()
     added = 0
@@ -60,7 +75,8 @@ def main(path):
     conn.commit()
     conn.close()
     print(f"[import] bundle from {bundle.get('exported_at')}: "
-          f"{stored} market prices upserted, {added} new city readings")
+          f"{stored} market prices upserted, {added} new city readings, "
+          f"{len(national)} all-India retail averages")
 
 
 if __name__ == "__main__":

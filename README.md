@@ -16,6 +16,9 @@ It tracks:
   potato, tomato, banana, sugar, milk, mustard and sunflower oil, salt) from the
   Department of Consumer Affairs' daily price reports, read through the
   [cpi.reclaimchennai.city](https://cpi.reclaimchennai.city/) API.
+- **All-India average retail prices** for the same 17 staples, read from the
+  department's [Price Monitoring System](https://fcainfoweb.nic.in/) home page
+  and shown beside each city's retail price.
 
 Cities: Hyderabad, Mumbai, Delhi, Bengaluru, Chennai, Kolkata, Pune, Ahmedabad.
 
@@ -134,6 +137,7 @@ SQLite, one file at `data/bhaavspy.db`, created on first run.
 | `price_readings` | Every tracked reading: city, item, price, unit, source, time |
 | `anomalies` | Flagged prices with the average, z-score, 24-hour change and reason |
 | `digests` | Each digest and the anomaly IDs it covers |
+| `national_retail` | All-India average retail price per item and date |
 | `mandi_prices` | Every market price from data.gov.in: state, district, market, commodity, variety, grade, min/modal/max (₹/quintal), arrival date; one row per market, item and date |
 
 ## Running locally
@@ -166,6 +170,7 @@ dashboard).
 ├── dashboard.py                 # live local dashboard server
 ├── dashboard/index.html         # the dashboard page
 ├── publish.py                   # static snapshot -> site/index.html
+├── retail_collect.py            # all-India retail averages (runs on the collector machine)
 ├── mandi_export.py              # collect mandi prices into a JSON bundle
 ├── import_mandi.py              # merge a bundle into the database
 ├── run_local.sh                 # one-command local setup and run
