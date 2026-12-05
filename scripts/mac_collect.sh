@@ -28,6 +28,10 @@ set -a; [ -f .env ] && . ./.env; set +a
 REPO="$(git remote get-url origin 2>/dev/null | sed -E 's#^(https://github.com/|git@github.com:)##; s#\.git$##')"
 export DATA_GOV_API_KEY
 
+# All-India retail averages: kept in data/retail.db on this machine only (not
+# published). A failure here does not stop the mandi collection.
+"$PY" -W ignore retail_collect.py || log "retail averages not collected — will retry next run"
+
 log "collecting from data.gov.in"
 "$PY" -W ignore mandi_export.py "$BUNDLE" || { log "nothing collected (API down or Mac offline) — will retry next run"; exit 0; }
 date +%s > "$LASTRUN"      # a successful collection; the 6-hour clock restarts here
